@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { AppSettings, DEFAULT_SETTINGS, ProviderConfig } from '@/types/settings';
 import { tauriApi, isTauri } from '@/services/tauri';
+import { setRuntimeSettings, autoHealTaskMapping } from '@/services/ai/aiConfigManager';
 
 const STORAGE_KEY = 'noteforge_ai_settings';
 
@@ -24,7 +25,10 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api
 function loadFromStorage(): AppSettings {
     try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return DEFAULT_SETTINGS;
+        if (!raw) {
+            setRuntimeSettings(DEFAULT_SETTINGS);
+            return DEFAULT_SETTINGS;
+        }
         const parsed = JSON.parse(raw) as AppSettings;
 
         const defaultMap = new Map(DEFAULT_SETTINGS.providers.map(p => [p.provider, p]));
@@ -47,19 +51,25 @@ function loadFromStorage(): AppSettings {
             };
         });
 
-        return {
+        const loaded: AppSettings = {
             providers: mergedProviders,
             taskMapping: parsed.taskMapping || DEFAULT_SETTINGS.taskMapping,
             pdfTheme: parsed.pdfTheme || DEFAULT_SETTINGS.pdfTheme
         };
+        const healed = autoHealTaskMapping(loaded);
+        setRuntimeSettings(healed);
+        return healed;
     } catch {
+        setRuntimeSettings(DEFAULT_SETTINGS);
         return DEFAULT_SETTINGS;
     }
 }
 
 function saveToStorage(settings: AppSettings) {
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+        const healed = autoHealTaskMapping(settings);
+        setRuntimeSettings(healed);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(healed));
     } catch {
         // storage full or unavailable
     }
@@ -122,7 +132,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
                             return p;
                         })
                     );
-                    setSettings(prev => ({ ...prev, providers: updated }));
+                    const nextSettings = autoHealTaskMapping({ ...settings, providers: updated });
+                    setSettings(nextSettings);
+                    setRuntimeSettings(nextSettings);
                 } catch (e) {
                     console.error('Failed to load keys from native keychain:', e);
                 }

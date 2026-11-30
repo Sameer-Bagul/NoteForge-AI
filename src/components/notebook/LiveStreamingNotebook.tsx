@@ -26,6 +26,7 @@ import { ActivityStream } from '@/components/ActivityStream';
 import { SourceVideoCard } from '@/components/SourceVideoCard';
 import { VideoNotes, ProcessingStep, VideoInfo, ProcessingStatus } from '@/types';
 import { useSettings } from '@/context/SettingsContext';
+import { getAIConfigForTask } from '@/services/nativePipeline';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
@@ -150,10 +151,18 @@ export const LiveStreamingNotebook: React.FC<LiveStreamingNotebookProps> = ({
     }, 0);
   }, [notes?.notes]);
 
+  const activeConfig = useMemo(() => {
+    try {
+      return getAIConfigForTask('notes');
+    } catch {
+      return undefined;
+    }
+  }, [settings]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const activeModel =
-    settings.providers.find((p) => p.provider === 'ollama')?.model ||
+    activeConfig?.model ||
     settings.providers.find((p) => p.enabled)?.model ||
-    'llama3.2:1b';
+    'gemini-flash-lite-latest';
 
   const handleCopyCurrentNote = async () => {
     if (!activeNote?.content) return;
@@ -238,9 +247,12 @@ export const LiveStreamingNotebook: React.FC<LiveStreamingNotebookProps> = ({
           </div>
 
           {/* Active Model Pill */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-primary/10 border border-primary/20 text-xs font-mono text-primary">
+          <div
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-primary/10 border border-primary/20 text-xs font-mono text-primary"
+            title={`Active Provider: ${activeConfig?.provider || 'AI'} | Model: ${activeModel}`}
+          >
             <Zap className="w-3.5 h-3.5 fill-current" />
-            <span className="truncate max-w-[130px]">{activeModel}</span>
+            <span className="truncate max-w-[160px]">{activeModel}</span>
           </div>
 
           {/* Video Toggle */}

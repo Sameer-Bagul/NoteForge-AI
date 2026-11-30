@@ -560,7 +560,12 @@ export function SettingsPanel() {
                                                 <SelectValue />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                <SelectItem value="auto" className="text-xs">Auto (Priority Fallback)</SelectItem>
+                                                <SelectItem value="auto" className="text-xs">
+                                                    {(() => {
+                                                        const topEnabled = localProviders.filter(p => p.enabled).sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99))[0];
+                                                        return topEnabled ? `Auto (${PROVIDER_LABELS[topEnabled.provider]})` : 'Auto (Priority Fallback)';
+                                                    })()}
+                                                </SelectItem>
                                                 {localProviders.filter(p => p.enabled).map(p => (
                                                     <SelectItem key={p.provider} value={p.provider} className="text-xs">
                                                         {PROVIDER_LABELS[p.provider]}

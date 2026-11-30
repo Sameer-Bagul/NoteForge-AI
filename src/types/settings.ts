@@ -97,9 +97,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
         },
     ],
     taskMapping: {
-        notes: 'ollama',
-        indexing: 'ollama',
-        features: 'ollama',
+        notes: 'auto',
+        indexing: 'auto',
+        features: 'auto',
     },
     pdfTheme: 'modern',
 };

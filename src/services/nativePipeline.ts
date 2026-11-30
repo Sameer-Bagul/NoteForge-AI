@@ -9,6 +9,7 @@ import {
 } from '@/types';
 import { AppSettings } from '@/types/settings';
 import { sanitizeMarkdownMermaidBlocks } from './mermaid';
+import { resolveAIConfigForTask, getFallbackChainForTask, ResolvedAIConfig } from '@/services/ai/aiConfigManager';
 
 const MERMAID_PROMPT = `
 MERMAID DIAGRAM RELIABILITY RULES:
@@ -190,12 +191,7 @@ export function buildLectureWiseOutline(videoAnalyses: VideoAnalysis[]): Array<{
   return topics;
 }
 
-export interface ResolvedAIConfig {
-  provider: string;
-  model: string;
-  baseUrl?: string;
-  apiKey?: string;
-}
+export type { ResolvedAIConfig };
 
 export function isRateLimitOrQuotaError(err: any): boolean {
   const msg = (typeof err === 'string' ? err : err?.message || JSON.stringify(err)).toLowerCase();
@@ -217,64 +213,11 @@ export function isRateLimitOrQuotaError(err: any): boolean {
 }
 
 export function getAIConfigFallbackChain(task: 'notes' | 'indexing' | 'features'): ResolvedAIConfig[] {
-  try {
-    const raw = localStorage.getItem('noteforge_ai_settings');
-    if (raw) {
-      const parsed = JSON.parse(raw) as AppSettings;
-      const assigned = parsed.taskMapping?.[task];
-      const usableProviders: ResolvedAIConfig[] = [];
-      const enabledList = (parsed.providers || []).filter(p => p.enabled);
-
-      const toResolved = (p: ProviderConfig): ResolvedAIConfig => {
-        let model = (task === 'indexing' && p.indexingModel)
-          ? p.indexingModel
-          : (p.model || (p.provider === 'ollama' ? 'llama3.2:1b' : 'gemini-flash-lite-latest'));
-        if (model === 'gemini-flash-latest' || model === 'gemini-2.5-flash' || model === 'gemini-1.5-flash') {
-          model = 'gemini-flash-lite-latest';
-        }
-        return {
-          provider: p.provider,
-          model,
-          baseUrl: p.baseUrl,
-          apiKey: p.apiKey,
-        };
-      };
-
-      const validProviders = enabledList.filter(p => {
-        if (p.provider === 'ollama' || p.provider === 'lmstudio') return true;
-        return Boolean(p.apiKey && p.apiKey.trim().length > 0);
-      });
-
-      if (assigned && assigned !== 'auto') {
-        const assignedMatch = validProviders.find(p => p.provider === assigned);
-        if (assignedMatch) {
-          usableProviders.push(toResolved(assignedMatch));
-        }
-      }
-
-      const remaining = validProviders
-        .filter(p => !usableProviders.some(u => u.provider === p.provider))
-        .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99));
-
-      remaining.forEach(p => usableProviders.push(toResolved(p)));
-
-      if (usableProviders.length > 0) {
-        return usableProviders;
-      }
-    }
-  } catch (err) {
-    console.warn('Error constructing fallback AI chain:', err);
-  }
-
-  return [
-    { provider: 'ollama', model: 'llama3.2:1b', baseUrl: 'http://localhost:11434' },
-    { provider: 'gemini', model: 'gemini-flash-lite-latest' },
-  ];
+  return getFallbackChainForTask(task);
 }
 
 export function getAIConfigForTask(task: 'notes' | 'indexing' | 'features'): ResolvedAIConfig {
-  const chain = getAIConfigFallbackChain(task);
-  return chain[0];
+  return resolveAIConfigForTask(task);
 }
 
 export interface PipelineCallbacks {

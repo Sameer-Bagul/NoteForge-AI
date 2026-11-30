@@ -11,6 +11,7 @@ import {
 import { AppSettings } from '@/types/settings';
 import { tauriApi, isTauri } from './tauri';
 import { PIPELINE_STEPS, nativePipeline } from './nativePipeline';
+import { resolveAIConfigForTask } from './ai/aiConfigManager';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api';
 const ENABLE_DEBUG = import.meta.env.VITE_ENABLE_DEBUG_LOGS === 'true';
@@ -22,47 +23,7 @@ const log = (...args: any[]) => {
 };
 
 function getAIForTask(task: 'notes' | 'indexing' | 'features'): { provider: string; model: string; baseUrl?: string; apiKey?: string } {
-  try {
-    const raw = localStorage.getItem('noteforge_ai_settings');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const assigned = parsed.taskMapping?.[task];
-      let providerConfig = (assigned && assigned !== 'auto')
-        ? parsed.providers?.find((p: any) => p.provider === assigned && p.enabled)
-        : null;
-
-      if (!providerConfig) {
-        providerConfig = parsed.providers?.find((p: any) => p.enabled && (p.provider === 'ollama' || p.provider === 'lmstudio' || Boolean(p.apiKey?.trim())));
-      }
-
-      if (!providerConfig) {
-        providerConfig = parsed.providers?.find((p: any) => p.enabled) || parsed.providers?.[0];
-      }
-
-      if (providerConfig && (providerConfig.provider === 'gemini' || providerConfig.provider === 'grok') && !providerConfig.apiKey?.trim()) {
-        const ollamaCandidate = parsed.providers?.find((p: any) => p.provider === 'ollama');
-        if (ollamaCandidate) {
-          providerConfig = ollamaCandidate;
-        }
-      }
-
-      if (providerConfig) {
-        let model = (task === 'indexing' && providerConfig.indexingModel)
-          ? providerConfig.indexingModel
-          : (providerConfig.model || (providerConfig.provider === 'ollama' ? 'llama3.2:1b' : 'gemini-flash-lite-latest'));
-        if (model === 'gemini-flash-latest' || model === 'gemini-2.5-flash' || model === 'gemini-1.5-flash') {
-          model = 'gemini-flash-lite-latest';
-        }
-        return {
-          provider: providerConfig.provider,
-          model,
-          baseUrl: providerConfig.baseUrl,
-          apiKey: providerConfig.apiKey,
-        };
-      }
-    }
-  } catch {}
-  return { provider: 'ollama', model: 'llama3.2:1b', baseUrl: 'http://localhost:11434' };
+  return resolveAIConfigForTask(task);
 }
 
 export const api = {

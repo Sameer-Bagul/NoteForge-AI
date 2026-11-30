@@ -1,4 +1,5 @@
 import { AppSettings, ProviderConfig } from '@/types/settings';
+import { getRuntimeSettings } from '@/services/ai/aiConfigManager';
 
 export interface EmbeddingProviderConfig {
   provider: 'gemini' | 'ollama' | 'local';
@@ -9,25 +10,22 @@ export interface EmbeddingProviderConfig {
 
 export function getEmbeddingConfig(): EmbeddingProviderConfig {
   try {
-    const raw = localStorage.getItem('noteforge_ai_settings');
-    if (raw) {
-      const parsed = JSON.parse(raw) as AppSettings;
-      const gemini = parsed.providers?.find(p => p.provider === 'gemini' && p.enabled && p.apiKey?.trim());
-      if (gemini && gemini.apiKey) {
-        return {
-          provider: 'gemini',
-          apiKey: gemini.apiKey,
-          model: 'text-embedding-004',
-        };
-      }
-      const ollama = parsed.providers?.find(p => p.provider === 'ollama' && p.enabled);
-      if (ollama) {
-        return {
-          provider: 'ollama',
-          baseUrl: ollama.baseUrl || 'http://localhost:11434',
-          model: 'nomic-embed-text',
-        };
-      }
+    const settings = getRuntimeSettings();
+    const gemini = settings.providers?.find(p => p.provider === 'gemini' && p.enabled && p.apiKey?.trim());
+    if (gemini && gemini.apiKey) {
+      return {
+        provider: 'gemini',
+        apiKey: gemini.apiKey,
+        model: 'text-embedding-004',
+      };
+    }
+    const ollama = settings.providers?.find(p => p.provider === 'ollama' && p.enabled);
+    if (ollama) {
+      return {
+        provider: 'ollama',
+        baseUrl: ollama.baseUrl || 'http://localhost:11434',
+        model: 'nomic-embed-text',
+      };
     }
   } catch {}
 
