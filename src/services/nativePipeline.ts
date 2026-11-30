@@ -544,6 +544,18 @@ export const nativePipeline = {
       session.transcripts = transcripts;
       session.videoSources = videoSources;
 
+      // Persist raw transcripts immediately into native SQLite as immutable source of truth
+      for (const tr of transcripts) {
+        tauriApi.saveTranscript({
+          video_id: tr.video_info.id,
+          title: tr.video_info.title,
+          duration: tr.video_info.duration,
+          full_text: tr.full_text,
+          segments_json: JSON.stringify(tr.segments),
+          extracted_at: new Date().toISOString(),
+        }).catch((err) => console.warn('Failed to cache transcript to SQLite:', err));
+      }
+
       if (transcripts.length === 0 || transcripts.every(t => !t.full_text)) {
         throw new Error('No closed captions or transcripts could be retrieved for this YouTube video.');
       }
@@ -1092,6 +1104,7 @@ Begin directly with the topic notes in structured Markdown.`;
       estimatedReadTime: readTime,
       sourceVideos: videoSources,
     },
+    transcripts: session.transcripts,
     quiz: generatedQuiz.length > 0 ? generatedQuiz : undefined,
     mindMaps: Object.keys(generatedMindMaps).length > 0 ? generatedMindMaps : undefined,
     createdAt: new Date().toISOString(),

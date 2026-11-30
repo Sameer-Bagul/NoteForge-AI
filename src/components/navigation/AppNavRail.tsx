@@ -55,6 +55,8 @@ export function AppNavRail() {
   const studioNavItems: { id: TabType; label: string; icon: any; count?: number }[] = studioProps
     ? [
         { id: 'index', label: 'Curriculum Index', icon: Layers, count: studioProps.topicsCount },
+        { id: 'notes', label: 'Study Notes', icon: BookOpen },
+        { id: 'transcript', label: 'Raw Transcript', icon: FileText },
         { id: 'mindmap', label: 'Concept Map', icon: GitBranch },
         { id: 'quiz', label: 'Self-Check Quiz', icon: HelpCircle, count: studioProps.quizCount },
         { id: 'interview', label: 'Technical Q&A', icon: Briefcase, count: studioProps.interviewCount },

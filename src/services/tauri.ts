@@ -67,6 +67,15 @@ export interface NotebookRecord {
   created_at: string;
 }
 
+export interface TranscriptRecord {
+  video_id: string;
+  title: string;
+  duration?: string;
+  full_text: string;
+  segments_json: string;
+  extracted_at: string;
+}
+
 export const tauriApi = {
   async validateUrl(url: string): Promise<ValidateUrlResult> {
     return invoke<ValidateUrlResult>('validate_url', { url });
@@ -122,6 +131,14 @@ export const tauriApi = {
 
   async deleteJob(id: string): Promise<void> {
     return invoke<void>('delete_job', { id });
+  },
+
+  async saveTranscript(transcript: TranscriptRecord): Promise<void> {
+    return invoke<void>('save_transcript', { transcript });
+  },
+
+  async getTranscript(videoId: string): Promise<TranscriptRecord | null> {
+    return invoke<TranscriptRecord | null>('get_transcript', { videoId });
   },
 
   async clearAllData(): Promise<void> {

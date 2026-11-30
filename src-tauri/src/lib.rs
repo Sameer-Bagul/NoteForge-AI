@@ -51,6 +51,8 @@ pub fn run() {
             commands::save_notebook,
             commands::delete_notebook,
             commands::delete_job,
+            commands::save_transcript,
+            commands::get_transcript,
             commands::clear_all_data,
             commands::stream_llm,
             commands::export_notebook_folder,

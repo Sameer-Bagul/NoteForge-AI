@@ -222,11 +222,11 @@ export const NotebookCopilot: React.FC<NotebookCopilotProps> = ({
           const matches = await searchVault(textToSend, {
             currentNotebookId: notes.notebookId || notes.videoId,
             scope: 'vault',
-            topK: 5,
+            topK: 3,
           });
           if (matches.length > 0) {
             extraContext = matches.map(m =>
-              `[Source: ${m.chunk.chapterTitle || 'Chapter'} | Timestamp: ${m.chunk.timeDisplay || '00:00'} | Match: ${(m.score * 100).toFixed(0)}%]\n${m.chunk.text}`
+              `[Source: ${m.chunk.chapterTitle || 'Chapter'} | Timestamp: ${m.chunk.timeDisplay || '00:00'} | Match: ${(m.score * 100).toFixed(0)}%]\n${m.chunk.text.slice(0, 300)}`
             ).join('\n\n---\n\n');
           }
         } catch (err) {

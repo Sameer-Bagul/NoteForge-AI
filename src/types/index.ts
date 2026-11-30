@@ -85,6 +85,8 @@ export interface VideoSourceReference {
   timestamps?: number[];
 }
 
+import type { ExtractedTranscript } from '@/services/tauri';
+
 export interface CodeSnippet {
   language: string;
   code: string;
@@ -166,6 +168,7 @@ export interface Notebook {
   mindMaps?: Record<string, MindMapData>;
   quiz?: QuizQuestion[];
   interviewQA?: InterviewQuestion[];
+  transcripts?: ExtractedTranscript[];
   isFavorite?: boolean;
   tags?: string[];
   isArchived?: boolean;
@@ -180,6 +183,7 @@ export interface VideoNotes {
   index: TopicIndex[];
   notes: TopicNotes[];
   fullContent: string;
+  transcripts?: ExtractedTranscript[];
   mindMaps?: Record<string, MindMapData>;
   quiz?: QuizQuestion[];
   interviewQA?: InterviewQuestion[];

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState } from 'react';
 
-export type TabType = 'index' | 'mindmap' | 'quiz' | 'interview';
+export type TabType = 'index' | 'notes' | 'transcript' | 'mindmap' | 'quiz' | 'interview';
 
 export interface StudioNavProps {
   activeTab: TabType;

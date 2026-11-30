@@ -251,6 +251,45 @@ impl Database {
         Ok(())
     }
 
+    pub fn insert_transcript(&self, transcript: &TranscriptRecord) -> Result<()> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT OR REPLACE INTO transcripts (video_id, title, duration, full_text, segments_json, extracted_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                transcript.video_id,
+                transcript.title,
+                transcript.duration,
+                transcript.full_text,
+                transcript.segments_json,
+                transcript.extracted_at
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_transcript(&self, video_id: &str) -> Result<Option<TranscriptRecord>> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare(
+            "SELECT video_id, title, duration, full_text, segments_json, extracted_at
+             FROM transcripts WHERE video_id = ?1",
+        )?;
+        let mut rows = stmt.query(params![video_id])?;
+
+        if let Some(row) = rows.next()? {
+            Ok(Some(TranscriptRecord {
+                video_id: row.get(0)?,
+                title: row.get(1)?,
+                duration: row.get(2)?,
+                full_text: row.get(3)?,
+                segments_json: row.get(4)?,
+                extracted_at: row.get(5)?,
+            }))
+        } else {
+            Ok(None)
+        }
+    }
+
     pub fn clear_all_data(&self) -> Result<()> {
         let conn = self.conn.lock().unwrap();
         conn.execute_batch(

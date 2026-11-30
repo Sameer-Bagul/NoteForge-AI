@@ -74,6 +74,7 @@ const NotebookViewContent = () => {
     mindMaps: notebook.mindMaps,
     quiz: notebook.quiz,
     interviewQA: notebook.interviewQA,
+    transcripts: notebook.transcripts,
     isFavorite: notebook.isFavorite,
     isArchived: notebook.isArchived,
     tags: notebook.tags,

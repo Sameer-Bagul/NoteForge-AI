@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { RunningNotesViewer } from './RunningNotesViewer';
 import { NotebookCopilot } from './NotebookCopilot';
+import { TranscriptTab } from './TranscriptTab';
 import { MindMapTab } from './MindMapTab';
 import { QuizTab } from './QuizTab';
 import { InterviewTab } from './InterviewTab';
@@ -38,7 +39,7 @@ interface NotebookShellProps {
     onReset: () => void;
 }
 
-type TabType = 'index' | 'notes' | 'mindmap' | 'quiz' | 'interview';
+type TabType = 'index' | 'notes' | 'transcript' | 'mindmap' | 'quiz' | 'interview';
 
 // ─── Compact Minimalist Topic Sidebar ──────────────────────────────────────────
 
@@ -195,6 +196,7 @@ function IndexPanel({
     onSelectTopic,
     onSeek,
     onStartReading,
+    onOpenTranscript,
     onOpenMindMap,
     onOpenQuiz,
     onOpenInterview,
@@ -205,6 +207,7 @@ function IndexPanel({
     onSelectTopic?: (id: string) => void;
     onSeek?: (seconds: number) => void;
     onStartReading?: () => void;
+    onOpenTranscript?: () => void;
     onOpenMindMap?: () => void;
     onOpenQuiz?: () => void;
     onOpenInterview?: () => void;
@@ -294,7 +297,30 @@ function IndexPanel({
             </div>
 
             {/* ── Interactive Study Suite (Eliminating Empty Space) ─────────────── */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {/* Transcript Card */}
+                <div
+                    onClick={onOpenTranscript}
+                    className="p-4 rounded-xl border border-border/40 bg-card/30 hover:bg-card/70 hover:border-purple-500/40 transition-all cursor-pointer group space-y-2 shadow-xs"
+                >
+                    <div className="flex items-center justify-between">
+                        <div className="w-8 h-8 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 group-hover:scale-105 transition-transform">
+                            <FileText className="w-4 h-4" />
+                        </div>
+                        <Badge variant="outline" className="text-[10px] font-mono border-purple-500/30 text-purple-400">
+                            {notes.transcripts && notes.transcripts.length > 0 ? `${notes.transcripts.length} Segs` : 'Source'}
+                        </Badge>
+                    </div>
+                    <div>
+                        <h3 className="text-xs font-semibold text-foreground group-hover:text-purple-400 transition-colors">
+                            Raw Transcript
+                        </h3>
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
+                            Searchable lecture transcripts with timestamped seek chips and prose mode.
+                        </p>
+                    </div>
+                </div>
+
                 {/* Quiz Card */}
                 <div
                     onClick={onOpenQuiz}
@@ -544,6 +570,7 @@ export function NotebookShell({ notes, onReset }: NotebookShellProps) {
             quiz: (updates.quiz as any) || prev.quiz,
             mindMaps: updates.mindMaps ? { ...(prev.mindMaps || {}), ...updates.mindMaps } : prev.mindMaps,
             interviewQA: (updates.interviewQA as any) || prev.interviewQA,
+            transcripts: updates.transcripts || prev.transcripts,
         }));
     }, []);
 
@@ -1126,6 +1153,7 @@ export function NotebookShell({ notes, onReset }: NotebookShellProps) {
                             {activeTab !== 'index' && (
                                 <Badge variant="secondary" className="ml-1.5 text-[10px] font-mono capitalize hidden sm:inline-flex">
                                     {activeTab === 'notes' ? 'Study Notes' :
+                                     activeTab === 'transcript' ? 'Raw Transcript' :
                                      activeTab === 'mindmap' ? 'Concept Map' :
                                      activeTab === 'quiz' ? 'Self-Check Quiz' : 'Interview Q&A'}
                                 </Badge>
@@ -1204,6 +1232,7 @@ export function NotebookShell({ notes, onReset }: NotebookShellProps) {
                                         }
                                         setActiveTab('notes');
                                     }}
+                                    onOpenTranscript={() => setActiveTab('transcript')}
                                     onOpenMindMap={() => setActiveTab('mindmap')}
                                     onOpenQuiz={() => setActiveTab('quiz')}
                                     onOpenInterview={() => setActiveTab('interview')}
@@ -1287,6 +1316,35 @@ export function NotebookShell({ notes, onReset }: NotebookShellProps) {
                                         </div>
                                     )}
                                 </div>
+                            </div>
+                        )}
+
+                        {/* TAB 3: RAW TRANSCRIPT READER */}
+                        {activeTab === 'transcript' && (
+                            <div className="flex-1 overflow-hidden min-h-0 flex flex-col">
+                                <TranscriptTab
+                                    transcripts={currentNotes.transcripts}
+                                    videoId={videoId}
+                                    notebookTitle={currentNotes.title}
+                                    topics={currentNotes.index}
+                                    currentTime={seekTime}
+                                    onSeek={(secs) => {
+                                        setSeekTime(secs);
+                                        if (!isStudioMode) setIsStudioMode(true);
+                                        setActiveTab('notes');
+                                    }}
+                                    onAskCopilot={(selectedText, prompt) => {
+                                        setCopilotSelectedText(selectedText);
+                                        setCopilotInitialPrompt(prompt);
+                                        setIsCopilotOpen(true);
+                                    }}
+                                    onTranscriptLoaded={(loadedTranscripts) => {
+                                        handleUpdateNotes({
+                                            ...currentNotes,
+                                            transcripts: loadedTranscripts,
+                                        });
+                                    }}
+                                />
                             </div>
                         )}
 

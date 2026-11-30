@@ -1,4 +1,4 @@
-use crate::db::{Database, JobRecord, NotebookRecord};
+use crate::db::{Database, JobRecord, NotebookRecord, TranscriptRecord};
 use crate::keychain::KeychainVault;
 use crate::llm::{LLMConfig, LLMService};
 use crate::youtube::{ExtractedTranscript, PlaylistMetadata, YouTubeService};
@@ -90,6 +90,16 @@ pub fn delete_notebook(id: String, db: State<Arc<Database>>) -> Result<(), Strin
 #[tauri::command]
 pub fn delete_job(id: String, db: State<Arc<Database>>) -> Result<(), String> {
     db.delete_job(&id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn save_transcript(transcript: TranscriptRecord, db: State<Arc<Database>>) -> Result<(), String> {
+    db.insert_transcript(&transcript).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_transcript(video_id: String, db: State<Arc<Database>>) -> Result<Option<TranscriptRecord>, String> {
+    db.get_transcript(&video_id).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

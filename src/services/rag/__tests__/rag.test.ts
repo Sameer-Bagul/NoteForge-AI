@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { chunkNotebook } from '../chunker';
 import { generateLocalSemanticVector } from '../embeddings';
 import { cosineSimilarity, indexNotebook, searchVault } from '../vectorStore';
-import { assemblePromptContext, parseTimestampToSeconds } from '../ragAgent';
+import { assemblePromptContext, parseTimestampToSeconds, pruneSnippet, MAX_CONTEXT_CHARS } from '../ragAgent';
 import { VideoNotes } from '@/types';
 
 describe('RAG System Tests', () => {
@@ -135,6 +135,37 @@ describe('RAG System Tests', () => {
       expect(contextPrompt).toContain('User Highlighted Excerpt:');
       expect(contextPrompt).toContain('Randomized election timeouts prevent split votes');
       expect(contextPrompt).toContain('Mentioned Chapter: "Leader Election Protocol"');
+    });
+
+    it('should enforce MAX_CONTEXT_CHARS budget ceiling to minimize tokens', async () => {
+      const hugeNotes: VideoNotes = {
+        ...mockNotes,
+        notes: [
+          {
+            id: 'huge-note-1',
+            topicId: 'topic-1',
+            title: 'Massive Chapter',
+            content: 'Very detailed explanation '.repeat(500), // ~13,000 characters
+            keyTakeaways: ['Key takeaway 1', 'Key takeaway 2'],
+          } as any,
+        ],
+      };
+
+      const { contextPrompt } = await assemblePromptContext({
+        scope: 'chapter',
+        currentNotes: hugeNotes,
+        activeTopicId: 'topic-1',
+      });
+
+      expect(contextPrompt.length).toBeLessThanOrEqual(MAX_CONTEXT_CHARS + 50);
+      expect(contextPrompt).toContain('Key Takeaways');
+    });
+
+    it('should prune text cleanly at sentence or word boundary', () => {
+      const sample = 'First sentence. Second sentence. Third sentence.';
+      const pruned = pruneSnippet(sample, 25);
+      expect(pruned.length).toBeLessThanOrEqual(30);
+      expect(pruned).toContain('First sentence.');
     });
   });
 });

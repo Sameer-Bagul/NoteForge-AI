@@ -24,6 +24,18 @@ export function parseTimestampToSeconds(ts: string): number {
   return 0;
 }
 
+export const MAX_CONTEXT_CHARS = 2400; // ~600 tokens ceiling for optimal cost efficiency
+
+export function pruneSnippet(text: string, maxLen: number): string {
+  if (!text || text.length <= maxLen) return text || '';
+  const truncated = text.slice(0, maxLen);
+  const lastPeriod = truncated.lastIndexOf('. ');
+  if (lastPeriod > maxLen * 0.6) {
+    return truncated.slice(0, lastPeriod + 1) + ' [...]';
+  }
+  return truncated.trimEnd() + '...';
+}
+
 export async function assemblePromptContext({
   scope,
   currentNotes,
@@ -53,55 +65,66 @@ RULES:
     ? currentNotes.notes.find(n => (n as any).topicId === activeTopicId || n.id === activeTopicId)
     : currentNotes.notes[0];
 
-  // 1. Quoted text takes top priority
+  // 1. Quoted text takes top priority (grounded anchor)
   if (quotedText && quotedText.trim().length > 0) {
-    context += `\n#### User Highlighted Excerpt:\n> ${quotedText.trim()}\n`;
+    context += `\n#### User Highlighted Excerpt:\n> ${pruneSnippet(quotedText.trim(), 400)}\n`;
   }
 
-  // 2. Add Scope-based Context
+  // 2. Add Scope-based Context with strict token budgeting
   if (scope === 'chapter' && activeTopic) {
     context += `\n#### Active Chapter: "${activeTopic.title}" (${activeTopic.timeDisplay || '00:00'})\n`;
     if (activeNote) {
-      context += `Content:\n${activeNote.content || ''}\n`;
       if (activeNote.keyTakeaways && activeNote.keyTakeaways.length > 0) {
-        context += `Key Takeaways:\n${activeNote.keyTakeaways.map(k => `- ${k}`).join('\n')}\n`;
+        context += `Key Takeaways:\n${activeNote.keyTakeaways.slice(0, 4).map(k => `- ${k}`).join('\n')}\n`;
+      }
+      const charLimit = quotedText ? 450 : 900;
+      if (activeNote.content) {
+        context += `Content:\n${pruneSnippet(activeNote.content, charLimit)}\n`;
       }
     }
   } else {
-    // Notebook Scope (or Vault baseline)
+    // Notebook Scope (Curriculum overview)
     context += `\n#### Curriculum Index (${currentNotes.index.length} chapters):\n`;
-    currentNotes.index.forEach((t, i) => {
+    const isLargeCurriculum = currentNotes.index.length > 8;
+    currentNotes.index.slice(0, 16).forEach((t, i) => {
       context += `${i + 1}. [${t.timeDisplay || '00:00'}] ${t.title}\n`;
-      if (t.subtopics && t.subtopics.length > 0) {
-        context += `   Subtopics: ${t.subtopics.join(', ')}\n`;
+      if (!isLargeCurriculum && t.subtopics && t.subtopics.length > 0) {
+        context += `   Subtopics: ${t.subtopics.slice(0, 3).join(', ')}\n`;
       }
     });
 
     if (activeTopic) {
       context += `\n#### Current Chapter In View: "${activeTopic.title}" (${activeTopic.timeDisplay || '00:00'})\n`;
       if (activeNote) {
-        context += `${(activeNote.content || '').slice(0, 3000)}\n`;
+        if (activeNote.keyTakeaways && activeNote.keyTakeaways.length > 0) {
+          context += `Key Takeaways: ${activeNote.keyTakeaways.slice(0, 3).join('; ')}\n`;
+        }
+        context += `${pruneSnippet(activeNote.content || '', 650)}\n`;
       }
     }
   }
 
-  // 3. Add Context from @mentions
+  // 3. Add Context from @mentions (compacted)
   if (mentions.length > 0) {
     context += `\n#### Explicitly Mentioned Context:\n`;
-    for (const mention of mentions) {
+    for (const mention of mentions.slice(0, 3)) {
       if (mention.type === 'chapter') {
         const found = currentNotes.notes.find(n => (n as any).topicId === mention.id || n.id === mention.id);
         if (found) {
-          context += `\n--- Mentioned Chapter: "${mention.title}" ---\n${found.content || ''}\n`;
+          context += `\n--- Mentioned Chapter: "${mention.title}" ---\n`;
+          if (found.keyTakeaways && found.keyTakeaways.length > 0) {
+            context += `Takeaways: ${found.keyTakeaways.slice(0, 3).join('; ')}\n`;
+          }
+          context += `${pruneSnippet(found.content || '', 500)}\n`;
         }
       } else if (mention.type === 'notebook') {
         try {
           const externalNotebook = await api.getNotebook(mention.id);
           if (externalNotebook) {
             context += `\n--- Mentioned Notebook: "${externalNotebook.title}" ---\n`;
-            if (externalNotebook.description) context += `Description: ${externalNotebook.description}\n`;
+            if (externalNotebook.description) context += `Description: ${pruneSnippet(externalNotebook.description, 200)}\n`;
             const chaps = externalNotebook.chapters || [];
-            chaps.slice(0, 5).forEach((c, idx) => {
+            chaps.slice(0, 4).forEach((c, idx) => {
               context += `Chapter ${idx + 1}: ${c.title}\n`;
             });
           }
@@ -112,9 +135,14 @@ RULES:
     }
   }
 
-  // 4. Extra Vault / Semantic search context if available
+  // 4. Extra Vault / Semantic search context if available (capped)
   if (extraContext && extraContext.trim()) {
-    context += `\n#### Additional Retrieved Knowledge Vault Context:\n${extraContext.trim()}\n`;
+    context += `\n#### Additional Retrieved Knowledge Vault Context:\n${pruneSnippet(extraContext.trim(), 700)}\n`;
+  }
+
+  // 5. Total Context Budget Ceiling Safeguard (~600 tokens)
+  if (context.length > MAX_CONTEXT_CHARS) {
+    context = context.slice(0, MAX_CONTEXT_CHARS) + '\n... [budget ceiling capped]';
   }
 
   return { systemPrompt, contextPrompt: context };
@@ -131,14 +159,14 @@ export async function streamCopilotReply(
     throw new Error('No AI providers enabled. Please configure Gemini, Grok, or Ollama in Settings.');
   }
 
-  // Format conversational context
+  // Format conversational context with token pruning on past turns
   let conversationHistory = '';
-  const recentHistory = history.slice(-6); // last 6 turns
+  const recentHistory = history.slice(-4); // last 4 turns
   for (const msg of recentHistory) {
     if (msg.role === 'user') {
-      conversationHistory += `User: ${msg.content}\n`;
+      conversationHistory += `User: ${pruneSnippet(msg.content, 250)}\n`;
     } else if (msg.role === 'assistant') {
-      conversationHistory += `Assistant: ${msg.content}\n`;
+      conversationHistory += `Assistant: ${pruneSnippet(msg.content, 250)}\n`;
     }
   }
 
