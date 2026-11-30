@@ -90,7 +90,7 @@ const Process = () => {
                     <motion.div
                         initial={{ opacity: 0, scale: 0.98 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        className="w-full max-w-[1720px] mx-auto"
+                        className="w-full max-w-4xl mx-auto flex-1 flex flex-col min-h-0"
                     >
                         {state.index && (
                             <IndexReview
@@ -245,7 +245,7 @@ const Process = () => {
     };
 
     return (
-        <div className="w-full max-w-[1720px] mx-auto px-1 md:px-3 py-2 flex-1 flex flex-col">
+        <div className="w-full h-full max-w-[1720px] mx-auto px-2 sm:px-4 py-2 flex-1 flex flex-col min-h-0 overflow-y-auto">
             <AnimatePresence mode="wait">
                 <motion.div
                     key={state.status}
@@ -253,6 +253,7 @@ const Process = () => {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }}
                     transition={{ duration: 0.2 }}
+                    className="flex-1 flex flex-col min-h-0 w-full"
                 >
                     {renderCurrentView()}
                 </motion.div>
