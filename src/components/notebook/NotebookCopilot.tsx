@@ -80,6 +80,7 @@ export const NotebookCopilot: React.FC<NotebookCopilotProps> = ({
       }
       onClearInitialSelection?.();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialSelectedText, initialPrompt]);
 
   // Scroll to bottom on new messages

@@ -22,7 +22,7 @@ export interface TranscriptTabProps {
   onTranscriptLoaded?: (transcripts: ExtractedTranscript[]) => void;
 }
 
-export function formatSeconds(secs: number): string {
+function formatSeconds(secs: number): string {
   const h = Math.floor(secs / 3600);
   const m = Math.floor((secs % 3600) / 60);
   const s = Math.floor(secs % 60);
@@ -60,7 +60,11 @@ export const TranscriptTab: React.FC<TranscriptTabProps> = ({
       tauriApi.getTranscript(videoId).then((rec) => {
         if (rec) {
           let segments = [];
-          try { segments = JSON.parse(rec.segments_json); } catch {}
+          try {
+            segments = JSON.parse(rec.segments_json);
+          } catch {
+            segments = [];
+          }
           const recovered: ExtractedTranscript = {
             video_id: rec.video_id,
             video_info: {
@@ -75,7 +79,7 @@ export const TranscriptTab: React.FC<TranscriptTabProps> = ({
         }
       }).catch(() => {});
     }
-  }, [initialTranscripts, videoId]);
+  }, [initialTranscripts, videoId, onTranscriptLoaded]);
 
   // Flatten segments across transcript sources
   const allSegments = useMemo(() => {
@@ -167,7 +171,7 @@ export const TranscriptTab: React.FC<TranscriptTabProps> = ({
 
   const handleDownload = (format: 'txt' | 'srt') => {
     let content = '';
-    let mime = 'text/plain';
+    const mime = 'text/plain';
 
     if (format === 'txt') {
       content = transcripts.map(t => t.full_text).join('\n\n');
