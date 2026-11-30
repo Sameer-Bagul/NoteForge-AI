@@ -88,12 +88,12 @@ export function AppNavRail() {
             <TooltipTrigger asChild>
               <button
                 onClick={() => navigate('/')}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-card border border-border/50 hover:border-border/90 flex items-center justify-center p-1.5 shadow-xs transition-all hover:scale-105 group"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-card border border-border/50 hover:border-border/90 flex items-center justify-center p-1 shadow-xs transition-all hover:scale-105 group"
               >
                 <img
                   src="/icon.png"
                   alt="NoteForge"
-                  className="w-6 h-6 object-contain rounded-lg"
+                  className="w-7 h-7 sm:w-8 sm:h-8 object-contain rounded-xl"
                 />
               </button>
             </TooltipTrigger>
